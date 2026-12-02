@@ -58,6 +58,12 @@ export function discoverCliModules(): string[] {
       const depPkg = JSON.parse(fs.readFileSync(depPkgPath, 'utf8'));
       if (PackageRoles.getRoleFromPackage(depPkg) === 'cli-module') {
         const resolvedPath = require.resolve(depName, { paths: [rootDir] });
+        // Workspace packages point at TypeScript sources, which the native
+        // module loader can't handle in the same way as the Backstage tooling,
+        // e.g. extensionless imports and JSON imports without attributes.
+        if (/\.[cm]?ts$/.test(resolvedPath)) {
+          require('@backstage/cli-node/config/nodeTransform.cjs');
+        }
         modules.push(pathToFileURL(resolvedPath).href);
       }
     } catch {
