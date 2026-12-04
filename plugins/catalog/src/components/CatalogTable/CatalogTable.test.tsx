@@ -128,6 +128,43 @@ describe('CatalogTable component', () => {
     expect(screen.getByText(/component3/)).toBeInTheDocument();
   });
 
+  it('should keep existing rows mounted when re-rendered with the same entities', async () => {
+    const renderTable = (list: Entity[]) => (
+      <ApiProvider apis={mockApis}>
+        <MockEntityListContextProvider
+          value={{
+            entities: list,
+            filters: {
+              user: new UserListFilter(
+                'owned',
+                () => false,
+                () => false,
+              ),
+              kind: new EntityKindFilter('component', 'Component'),
+            },
+          }}
+        >
+          <CatalogTable />
+        </MockEntityListContextProvider>
+      </ApiProvider>
+    );
+
+    const { rerender } = await renderInTestApp(renderTable(entities), {
+      mountedRoutes: {
+        '/catalog/:namespace/:kind/:name': entityRouteRef,
+      },
+    });
+
+    const rowBefore = screen.getByText(/component1/).closest('tr');
+    expect(rowBefore).toBeInTheDocument();
+
+    // New array and new entity objects, but the same entities
+    rerender(renderTable(entities.map(e => ({ ...e }))));
+
+    const rowAfter = screen.getByText(/component1/).closest('tr');
+    expect(rowAfter).toBe(rowBefore);
+  });
+
   it('should use specified edit URL if in annotation', async () => {
     const entity = {
       apiVersion: 'backstage.io/v1alpha1',
