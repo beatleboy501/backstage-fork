@@ -308,8 +308,12 @@ function toEntityRow(entity: Entity, api?: EntityPresentationApi) {
     kind: 'system',
   });
   const ownedByRelations = getEntityRelations(entity, RELATION_OWNED_BY);
+  const entityRef = stringifyEntityRef(entity);
 
   return {
+    // A stable row id lets the table reuse existing rows between renders
+    // instead of remounting all of them.
+    id: entityRef,
     entity,
     resolved: {
       // This name is here for backwards compatibility mostly; the
@@ -320,7 +324,7 @@ function toEntityRow(entity: Entity, api?: EntityPresentationApi) {
         { defaultKind: 'Component' },
         api,
       ).primaryTitle,
-      entityRef: stringifyEntityRef(entity),
+      entityRef,
       ownedByRelationsTitle: ownedByRelations
         .map(
           r =>
