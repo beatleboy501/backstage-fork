@@ -18,12 +18,19 @@ import Box from '@material-ui/core/Box';
 import IconButton from '@material-ui/core/IconButton';
 import CopyIcon from '@material-ui/icons/FileCopy';
 import classnames from 'classnames';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  CSSProperties,
+  ReactElement,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useLocation } from 'react-router-dom';
 import AutoSizer from 'react-virtualized-auto-sizer';
 import { FixedSizeList, VariableSizeList } from 'react-window';
 
-import { AnsiLine, AnsiProcessor } from './AnsiProcessor';
+import { AnsiProcessor } from './AnsiProcessor';
 import { LogLine } from './LogLine';
 import { LogViewerControls } from './LogViewerControls';
 import { HEADER_SIZE, useStyles } from './styles';
@@ -40,10 +47,25 @@ export interface RealLogViewerProps {
   classes?: { root?: string };
 }
 
+type LogListData = {
+  renderRow: (index: number, style: CSSProperties) => ReactElement;
+};
+
+// The list rows must use a component type with a stable identity. A row
+// component created during render is a new type on every render, which makes
+// React remount the rows and drops any native text selection inside them.
+function LogRow(props: {
+  index: number;
+  style: CSSProperties;
+  data: LogListData;
+}) {
+  return props.data.renderRow(props.index, props.style);
+}
+
 export function RealLogViewer(props: RealLogViewerProps) {
   const classes = useStyles({ classes: props.classes });
   const [listInstance, setListInstance] = useState<
-    VariableSizeList<AnsiLine[]> | FixedSizeList<AnsiLine[]> | null
+    VariableSizeList<LogListData> | FixedSizeList<LogListData> | null
   >(null);
   const shouldTextWrap = props.textWrap ?? false;
   const heights = useRef<{ [key: number]: number }>({});
@@ -120,7 +142,7 @@ export function RealLogViewer(props: RealLogViewerProps) {
 
   function setRowHeight(index: number, size: number) {
     if (shouldTextWrap && listInstance) {
-      (listInstance as VariableSizeList<AnsiLine[]>).resetAfterIndex(0);
+      (listInstance as VariableSizeList<LogListData>).resetAfterIndex(0);
       // lineNumber is 1-based but index is 0-based
       heights.current[index - 1] = size;
     }
@@ -134,25 +156,8 @@ export function RealLogViewer(props: RealLogViewerProps) {
     <>
       <AutoSizer>
         {({ height, width }: { height?: number; width?: number }) => {
-          const commonProps = {
-            ref: setListInstance,
-            className: classes.log,
-            height: (height || 480) - HEADER_SIZE,
-            width: width || 640,
-            itemData: search.lines,
-            itemCount: search.lines.length,
-          };
-
-          const renderItem = ({
-            index,
-            style,
-            data,
-          }: {
-            index: number;
-            style: React.CSSProperties;
-            data: AnsiLine[];
-          }) => {
-            const line = data[index];
+          const renderRow = (index: number, style: CSSProperties) => {
+            const line = search.lines[index];
             const { lineNumber } = line;
             return (
               <Box
@@ -196,6 +201,15 @@ export function RealLogViewer(props: RealLogViewerProps) {
             );
           };
 
+          const commonProps = {
+            ref: setListInstance,
+            className: classes.log,
+            height: (height || 480) - HEADER_SIZE,
+            width: width || 640,
+            itemData: { renderRow },
+            itemCount: search.lines.length,
+          };
+
           return (
             <Box style={{ width, height }} className={classes.root}>
               <Box className={classes.header}>
@@ -206,15 +220,15 @@ export function RealLogViewer(props: RealLogViewerProps) {
                 />
               </Box>
               {shouldTextWrap ? (
-                <VariableSizeList<AnsiLine[]>
+                <VariableSizeList<LogListData>
                   {...commonProps}
                   itemSize={getRowHeight}
                 >
-                  {renderItem}
+                  {LogRow}
                 </VariableSizeList>
               ) : (
-                <FixedSizeList<AnsiLine[]> {...commonProps} itemSize={20}>
-                  {renderItem}
+                <FixedSizeList<LogListData> {...commonProps} itemSize={20}>
+                  {LogRow}
                 </FixedSizeList>
               )}
             </Box>

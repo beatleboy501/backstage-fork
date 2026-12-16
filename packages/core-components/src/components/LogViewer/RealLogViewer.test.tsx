@@ -14,7 +14,8 @@
  * limitations under the License.
  */
 
-import { ReactNode } from 'react';
+import { ReactNode, useState } from 'react';
+import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderInTestApp } from '@backstage/test-utils';
 import { RealLogViewer } from './RealLogViewer';
@@ -144,5 +145,33 @@ describe('RealLogViewer', () => {
       name: /download/i,
     });
     expect(downloadButton).not.toBeInTheDocument();
+  });
+
+  it('should keep the rendered rows and text selection when rerendered with unchanged text', async () => {
+    function Parent() {
+      const [count, setCount] = useState(0);
+      return (
+        <>
+          <button onClick={() => setCount(count + 1)}>rerender {count}</button>
+          <RealLogViewer text={testText} />
+        </>
+      );
+    }
+    await renderInTestApp(<Parent />);
+
+    const element = screen.getByText('Derp');
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    expect(window.getSelection()!.toString()).toBe('Derp');
+
+    // A plain click event avoids the focus change that would clear the selection
+    fireEvent.click(screen.getByText('rerender 0'));
+    expect(await screen.findByText('rerender 1')).toBeInTheDocument();
+
+    expect(screen.getByText('Derp')).toBe(element);
+    expect(element.isConnected).toBe(true);
+    expect(window.getSelection()!.toString()).toBe('Derp');
   });
 });
